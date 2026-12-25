@@ -34,6 +34,9 @@ header p{margin:4px 0 0;font-weight:600}
 main{padding-bottom:110px}
 .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
 .tools input{grid-column:1/-1}
+.cases{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 0 12px;scrollbar-width:none;outline:0}.cases::-webkit-scrollbar{display:none}
+.cases .case{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.pager button{font-size:24px;line-height:1;width:52px;padding:0}
 .case{background:linear-gradient(90deg,var(--edge),var(--back) 3%,var(--back) 97%,var(--edge));border:10px solid var(--wood);border-radius:6px;box-shadow:0 0 0 1px #0002,0 8px 0 #0002}
 .shelf{display:flex;align-items:end;gap:12px;padding:20px 12px 0;border-bottom:14px solid var(--wood);box-shadow:inset 0 14px 14px -8px var(--shade),inset 0 -3px 0 var(--shade),0 1px 0 #0002;content-visibility:auto;contain-intrinsic-size:auto 190px}
 .shelf:last-child{border-bottom-width:6px}
@@ -88,7 +91,8 @@ ol{padding-left:1.3em;margin:0}
   <select id="sort" aria-label="정렬"><option value="new">최근순</option><option value="name">제목순</option><option value="star">별점순</option></select>
   <select id="filter" aria-label="상태"><option value="">전체</option><option>보는 중</option><option>다 봤어</option><option>하차</option></select>
  </div>
- <div class="case" id="case"></div>
+ <div class="pager" id="pager" hidden><button id="prev" aria-label="이전 책장">‹</button><b id="pageNo" role="status"></b><button id="next" aria-label="다음 책장">›</button></div>
+ <div class="cases" id="cases" tabindex="-1"></div>
 </main>
 <button class="main fab" id="openAdd">만화책 꽂기</button>
 
@@ -211,20 +215,23 @@ const front=g=>g.front in g.vols?g.front:nums(g)[0];
 const label=n=>n?n+'권':'단행본';
 
 /* ---------- 책장 그리기 ---------- */
+const ROWS=5; // 책장 하나의 최대 단 수. 넘으면 옆에 새 책장이 생김
+const step=()=>$('cases').clientWidth+16;
+function pager(){const w=$('cases'),n=w.children.length,i=Math.min(n-1,Math.round(w.scrollLeft/step()));$('pager').hidden=n<2;$('pageNo').textContent=`책장 ${i+1} / ${n}`;$('prev').disabled=i<=0;$('next').disabled=i>=n-1}
 function draw(){
  const all=Object.values(shelf),total=all.reduce((s,g)=>s+nums(g).length,0);
  $('count').textContent=all.length?`${all.length}작품, ${total.toLocaleString()}권 꽂혀 있어`:'지금까지 본 만화를 꽂아 보자';
  $('tools').hidden=!all.length;
- const box=$('case');box.replaceChildren();
+ const wrap=$('cases'),keep=wrap.scrollLeft;let box=el('div',{className:'case'});wrap.replaceChildren(box);$('pager').hidden=true;
  if(!all.length){box.append(el('div',{className:'empty'},el('h2',{textContent:'아직 텅 빈 책장이야'}),el('p',{textContent:'제목을 검색하고 몇 권까지 봤는지만 적으면 한꺼번에 꽂혀.'})),el('div',{className:'shelf'}),el('div',{className:'shelf'}));for(const s of box.querySelectorAll('.shelf'))s.style.height='150px';return}
  const q=norm($('q').value),f=$('filter').value,so=$('sort').value;
  const list=all.filter(g=>(!q||norm(g.name+g.author).includes(q))&&(!f||g.status===f))
   .sort((a,b)=>so==='name'?a.name.localeCompare(b.name,'ko'):so==='star'?(b.star||0)-(a.star||0)||b.added-a.added:b.added-a.added);
  if(!list.length){box.append(el('div',{className:'empty'},el('p',{textContent:'조건에 맞는 책이 없어.'})));return}
- const spine=$('mode').value==='spine',W=box.clientWidth-24,gap=spine?1:12;
+ const spine=$('mode').value==='spine',W=wrap.clientWidth-44,gap=spine?1:12;
  const per=Math.max(3,Math.floor((W+gap)/(112+gap))),cw=(W-gap*(per-1))/per;
  let row,left=0;
- const put=(b,w)=>{if(!row||left<w-.5){row=el('div',{className:'shelf'+(spine?' sp':'')});box.append(row);left=W}b.style.width=w+'px';row.append(b);left-=w+gap};
+ const put=(b,w)=>{if(!row||left<w-.5){if(box.children.length>=ROWS){box=el('div',{className:'case'});wrap.append(box)}row=el('div',{className:'shelf'+(spine?' sp':'')});box.append(row);left=W}b.style.width=w+'px';row.append(b);left-=w+gap};
  for(const g of list){
   const open=()=>detail(g.key);
   if(!spine){const n=nums(g).length,b=el('button',{className:'book'+(n>1?' thick':''),onclick:open,ariaLabel:`${g.name} ${n}권`},cover(g,front(g),true));if(n>1)b.append(el('span',{className:'badge',textContent:n+'권'}));put(b,cw)}
@@ -232,7 +239,8 @@ function draw(){
    b.style.background=tint(g.key);const h=164+hue(g.key)%4*6;b.style.height=h+'px';b.querySelector('i').style.fontSize=Math.max(8.5,Math.min(14,h*.54/g.name.length))+'px';put(b,26)}
  }
  // 책이 적어도 책장처럼 보이게 빈 칸을 채움
- const h=spine?208:cw*1.45+34;while(box.children.length<3){const e=el('div',{className:'shelf'});e.style.height=h+'px';box.append(e)}
+ const h=spine?208:cw*1.45+34;while(box.children.length<(wrap.children.length>1?ROWS:3)){const e=el('div',{className:'shelf'});e.style.height=h+'px';box.append(e)}
+ wrap.scrollLeft=keep;pager()
 }
 
 /* ---------- 알림 ---------- */
@@ -352,16 +360,20 @@ $('openAdd').onclick=()=>{redraw=()=>drawResults();drawResults();$('add').showMo
 $('openSet').onclick=()=>{$('key').value=apiKey;$('set').showModal()};
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',()=>document.body.append($('toast')));
-$('q').oninput=draw;
-for(const i of['mode','sort','filter'])$(i).onchange=()=>{try{if(i!=='filter')localStorage[i]=$(i).value}catch{}draw()};
+const flip=d=>{const w=$('cases');w.scrollTo({left:(Math.round(w.scrollLeft/step())+d)*step(),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+$('prev').onclick=()=>flip(-1);$('next').onclick=()=>flip(1);
+$('cases').addEventListener('scroll',pager,{passive:true});
+const first=()=>{$('cases').scrollLeft=0;draw()};
+$('q').oninput=first;
+for(const i of['mode','sort','filter'])$(i).onchange=()=>{try{if(i!=='filter')localStorage[i]=$(i).value}catch{}first()};
 const paint=c=>{document.documentElement.dataset.case=$('color').value=c==='wood'?'wood':'white'};
 $('color').onchange=()=>{paint($('color').value);try{localStorage.caseColor=$('color').value}catch{}};
-let lastW=0;const ro=new ResizeObserver(()=>{const w=$('case').clientWidth;if(w!==lastW){lastW=w;draw()}});
+let lastW=0;const ro=new ResizeObserver(()=>{const w=$('cases').clientWidth;if(w!==lastW){lastW=w;draw()}});
 (async()=>{
  try{paint(localStorage.caseColor)}catch{}
  try{for(const i of['mode','sort'])if(localStorage[i])$(i).value=localStorage[i]}catch{}
  try{shelf=await idbDo('readonly',s=>s.get('shelf'))||{};apiKey=await idbDo('readonly',s=>s.get('key'))||''}catch{toast('이 브라우저에서는 저장이 안 돼. 시크릿 모드인지 확인해 줘.')}
- draw();ro.observe($('case'));navigator.storage?.persist?.();
+ draw();ro.observe($('cases'));navigator.storage?.persist?.();
 })();
 }
 </script>

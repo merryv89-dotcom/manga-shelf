@@ -148,7 +148,9 @@ const save=()=>idbDo('readwrite',s=>s.put(shelf,'shelf')).catch(()=>toast('저�
 function parseTitle(raw){
  let t=raw.replace(/<[^>]*>/g,'').trim().replace(/^(?:\[[^\]]*\]\s*)+(?=.*[^\d\s.권])/,''),vol=0,m; // 앞의 [고화질] 같은 꼬리표는 뗌
  if(/세트|박스\s*판|전\s*\d+\s*권|\d+\s*[~-]\s*\d+/.test(t))return{name:t,vol:0,set:true};
- for(;;){
+ // "원피스 64: 10만 vs 10", "원피스 98 - 충신 킨"처럼 권수 뒤에 부제가 붙은 제목. 부제 끝의 숫자를 권수로 착각하지 않게 먼저 확인
+ if(m=t.match(/^(.+?)[\s.,]+(?:제\s*)?(\d{1,3})\s*권?\s*(?::|\s[-–—]|[.,]\s)\s*\S.*$/)){t=m[1];vol=+m[2]}
+ else for(;;){
   if(m=t.match(/^(.+?)\s*[(\[]\s*(\d{1,3})\s*권?\s*[)\]]$/)){t=m[1];vol=+m[2];break}
   if(m=t.match(/^(.+?)\s*[(\[][^()\[\]]*[)\]]$/)){
    // 끝의 (완결) 같은 꼬리표는 떼고, 그 앞에 권수가 있을 때만 적용
@@ -157,8 +159,6 @@ function parseTitle(raw){
    break}
   if(m=t.match(/^(.+?[)\]]|.+?(?=[\s.,:-]))[\s.,:-]*(?:제\s*)?(\d{1,3})\s*권?\.?$/)){t=m[1];vol=+m[2]}
   break}
- // "원피스 98 - 충신 킨", "원피스 98: 충신 킨"처럼 권수 뒤에 부제가 붙은 제목
- if(!vol&&(m=t.match(/^(.+?)[\s.,]+(?:제\s*)?(\d{1,3})\s*권?\s*(?:[:\-–—]|[.,]\s)\s*\S.*$/))){t=m[1];vol=+m[2]}
  const open=(t.match(/\(/g)||[]).length,close=(t.match(/\)/g)||[]).length;
  if(open>close)t+=')';
  return{name:t.replace(/[\s.,:-]+$/,''),vol};
@@ -194,34 +194,39 @@ function group(docs,into=new Map){
   const p=parseTitle(d.title),author=(d.authors||[]).join(', ');let k=keyOf(p.name,d.publisher);
   if(into.has(k)&&sameAuthor(into.get(k).author,author)===false)k+='|'+norm(author);
   if(!into.has(k))into.set(k,{key:k,name:p.name,author,publisher:d.publisher||'',vols:{}});
-  const g=into.get(k),old=g.vols[p.vol];
-  if(!old||(!old.thumb&&d.thumbnail))g.vols[p.vol]={title:d.title,thumb:(d.thumbnail||'').replace(/^http:/,'https:'),isbn:d.isbn||''};
+  // 작가가 영어로만 적힌 항목은 표지가 비었거나 다른 책인 경우가 있어서(weak) 한글 작가 항목을 우선함
+  const g=into.get(k),old=g.vols[p.vol],weak=!/[가-힣]/.test(author);
+  if(!weak&&!/[가-힣]/.test(g.author))g.author=author;
+  if(!old||(d.thumbnail&&(!old.thumb||(old.weak&&!weak))))g.vols[p.vol]={weak,title:d.title,thumb:(d.thumbnail||'').replace(/^http:/,'https:'),isbn:d.isbn||''};
  }
  return into;
 }
 // 권별 표지 찾기: 제목으로 한꺼번에 훑고, 남은 권만 "제목 N"으로 다시 검색.
 // 출판사 표기는 권마다 달라서 제목과 작가로 확인함. wrong = 제목은 같지만 다른 작품으로 판단한 표지 주소
 async function findVols(g,nums,tick){
- const out={},wrong=new Set,bad=new Set(g.bad||[]);let err;
+ const out={},wrong=new Set,weak=new Set,bad=new Set(g.bad||[]);let err;
  const take=docs=>{
   const L=[...group(docs).values()].filter(x=>sameName(x.name,g.name)).sort((a,b)=>(b.key===g.key)-(a.key===g.key));
   for(const x of L){const ok=fits(g,x);for(const v in x.vols){const c=x.vols[v];
    if(!ok||bad.has(c.thumb)){if(c.thumb)wrong.add(c.thumb);continue}
-   if(!out[v]||(!out[v].thumb&&c.thumb))out[v]=c}}};
- const need=()=>nums.filter(n=>!out[n]?.thumb);
+   if(c.weak&&c.thumb)weak.add(c.thumb);
+   if(!out[v]||(c.thumb&&(!out[v].thumb||(out[v].weak&&!c.weak))))out[v]=c}}};
+ const need=()=>nums.filter(n=>!out[n]?.thumb||out[n].weak);
  try{if(nums.length>4)for(let p=1;p<=6&&need().length;p++){tick?.(nums.length-need().length,nums.length);const r=await kakao(g.name,p,50,apiKey,'title');take(r.documents);if(r.meta.is_end)break}}catch(e){err=e}
  const rest=err?[]:need();let i=0,done=nums.length-rest.length;
  const work=async()=>{while(i<rest.length&&!err){const n=rest[i++];
-  try{for(const target of['title',undefined]){take((await kakao(g.name+' '+n,1,50,apiKey,target)).documents);if(out[n]?.thumb)break}}catch(e){err=e}
+  try{for(const target of['title',undefined]){take((await kakao(g.name+' '+n,1,50,apiKey,target)).documents);if(out[n]?.thumb&&!out[n].weak)break}}catch(e){err=e}
   tick?.(++done,nums.length)}};
  await Promise.all([work(),work(),work()]);
  if(err&&!Object.keys(out).length)throw err;
+ // 한글 작가 항목이 있는 작품이면 영어 작가 항목의 표지는 믿지 않음. 엉뚱한 표지보다 빈 표지가 나음
+ if(Object.values(out).some(c=>c.thumb&&!c.weak)){for(const t of weak)wrong.add(t);for(const n in out)if(out[n].weak)out[n]={...out[n],thumb:''}}
  return{out,wrong};
 }
 // 찾은 결과를 반영: 빈 표지는 채우고, 다른 작품으로 밝혀진 표지는 바꾸거나 지움
 function applyCovers(vols,list,{out,wrong}){
  let add=0,fix=0;
- for(const n of list){const v=vols[n],was=v?.thumb,isWrong=!!was&&wrong.has(was)&&out[n]?.thumb!==was;
+ for(const n of list){const v=vols[n],was=v?.thumb,isWrong=!!was&&out[n]?.thumb!==was&&wrong.has(was);
   if(isWrong){vols[n]=out[n]?.thumb?out[n]:{...v,thumb:''};fix++}
   else if(!was&&out[n]){if(out[n].thumb)add++;vols[n]=out[n]}}
  return{add,fix};
@@ -292,7 +297,7 @@ function drop(k,n){delete shelf[k].vols[n];if(!nums(shelf[k]).length)delete shel
 
 // 1~N권 꽂기
 async function putUpTo(g,to,say){
- const want=Array.from({length:to},(_,i)=>i+1),lack=want.filter(n=>!g.vols[n]?.thumb);
+ const want=Array.from({length:to},(_,i)=>i+1),lack=want.filter(n=>!g.vols[n]?.thumb||g.vols[n].weak);
  let failed='';
  if(lack.length&&apiKey)try{applyCovers(g.vols,lack,await findVols(g,lack,(a,b)=>say(`표지 찾는 중 ${a}/${b}`)))}catch(e){failed=e.message}
  const v={};let none=0;for(const n of want){v[n]=g.vols[n]||{title:g.name+' '+n,thumb:'',isbn:''};if(!v[n].thumb)none++}

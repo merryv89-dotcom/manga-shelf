@@ -159,8 +159,8 @@ const norm=s=>s.toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g,'').replace(/[^\p{
 const keyOf=(name,pub)=>(norm(name)||name)+'|'+norm(pub||'');
 
 /* ---------- 카카오 책 검색 ---------- */
-async function kakao(query,page=1,size=50,key=apiKey){
- const u='https://dapi.kakao.com/v3/search/book?'+new URLSearchParams({query,page,size});
+async function kakao(query,page=1,size=50,key=apiKey,target){
+ const u='https://dapi.kakao.com/v3/search/book?'+new URLSearchParams({query,page,size,...(target&&{target})});
  let r;try{r=await fetch(u,{headers:{Authorization:'KakaoAK '+key}})}catch{throw Error('인터넷 연결을 확인해 줘.')}
  if(r.status===401||r.status===403)throw Error('카카오 키가 맞지 않아. 설정에서 REST API 키인지 확인해 줘.');
  if(r.status===429)throw Error('오늘 검색을 너무 많이 했어. 나중에 다시 해 줘.');
@@ -176,11 +176,14 @@ function group(docs,into=new Map){
  }
  return into;
 }
-// 못 찾은 권은 "제목 N"으로 하나씩 다시 검색
+// 못 찾은 권은 "제목 N"으로 하나씩 다시 검색. 같은 만화도 권마다 출판사 표기가 달라서 제목이 같으면 표지를 가져옴
 async function findVols(g,nums,tick){
  let i=0,done=0,err;const out={};
  const work=async()=>{while(i<nums.length&&!err){const n=nums[i++];
-  try{const f=group((await kakao(g.name+' '+n,1,20)).documents).get(g.key);if(f)for(const v in f.vols)out[v]??=f.vols[v]}catch(e){err=e}
+  try{for(const target of[undefined,'title']){
+    const f=[...group((await kakao(g.name+' '+n,1,50,apiKey,target)).documents).values()].filter(x=>norm(x.name)===norm(g.name)).sort((a,b)=>(b.key===g.key)-(a.key===g.key));
+    for(const x of f)for(const v in x.vols)if(!out[v]?.thumb&&(!out[v]||x.vols[v].thumb))out[v]=x.vols[v];
+    if(out[n]?.thumb)break}}catch(e){err=e}
   tick?.(++done,nums.length)}};
  await Promise.all([work(),work(),work()]);
  if(err&&!Object.keys(out).length)throw err;
@@ -248,11 +251,11 @@ function drop(k,n){delete shelf[k].vols[n];if(!nums(shelf[k]).length)delete shel
 
 // 1~N권 꽂기
 async function putUpTo(g,to,say){
- const want=Array.from({length:to},(_,i)=>i+1),lack=want.filter(n=>!g.vols[n]);
+ const want=Array.from({length:to},(_,i)=>i+1),lack=want.filter(n=>!g.vols[n]?.thumb);
  let failed='';
- if(lack.length&&apiKey)try{Object.assign(g.vols,{...await findVols(g,lack,(a,b)=>say(`표지 찾는 중 ${a}/${b}`)),...g.vols})}catch(e){failed=e.message}
+ if(lack.length&&apiKey)try{const f=await findVols(g,lack,(a,b)=>say(`표지 찾는 중 ${a}/${b}`));for(const n in f)if(!g.vols[n]?.thumb)g.vols[n]=f[n]}catch(e){failed=e.message}
  const v={};let none=0;for(const n of want){v[n]=g.vols[n]||{title:g.name+' '+n,thumb:'',isbn:''};if(!v[n].thumb)none++}
- change(()=>put(g,v),`${g.name} 1~${to}권을 꽂았어.`+(none?` ${none}권은 표지를 못 찾았어. ${failed}`:''));
+ change(()=>put(g,v),`${g.name} 1~${to}권을 꽂았어.`+(none?` 그중 표지 없는 책이 ${none}권 있어. ${failed}`:''));
 }
 
 /* ---------- 검색 화면 ---------- */
@@ -307,6 +310,9 @@ function detail(k){
    el('div',{className:'vols'},...full.map(n=>g.vols[n]
      ?el('button',{className:'vol on',ariaLabel:label(n)+' 빼기',onclick(){change(()=>drop(k,n),`${label(n)}을 뺐어.`);show()}},cover(g,n),label(n))
      :el('button',{className:'vol',ariaLabel:label(n)+' 꽂기',onclick(){change(()=>g.vols[n]={title:g.name+' '+n,thumb:'',isbn:''});show()}},el('span',{className:'miss',textContent:'아직'}),label(n)))),
+   el('div',{className:'row'},el('label',{},'표지 사진 직접 넣기',(()=>{const s=el('select',{id:'pv'},...ns.map(n=>el('option',{value:n,textContent:label(n)+(g.vols[n].thumb?'':' (표지 없음)')})));s.value=ns.find(n=>!g.vols[n].thumb)??ns[0];return s})()),
+    el('button',{textContent:'사진 고르기',onclick(){$('pf').click()}}),
+    el('input',{id:'pf',type:'file',accept:'image/*',hidden:true,async onchange(){const n=+$('pv').value;let t;try{t=await shrink(this.files[0])}catch{toast('이 사진은 못 읽겠어. 다른 사진으로 해 줘.');return}change(()=>shelf[k].vols[n]={...shelf[k].vols[n],thumb:t},`${label(n)} 표지를 넣었어.`);show()}})),
    say,
    el('div',{className:'row'},
     top?el('button',{textContent:'다음 권 꽂기',async onclick(){this.disabled=true;const n=top+1;let v;if(apiKey)try{v=(await findVols(g,[n]))[n]}catch{}change(()=>shelf[k].vols[n]=v||{title:g.name+' '+n,thumb:'',isbn:''},`${n}권을 꽂았어.`+(v?.thumb?'':' 표지는 못 찾았어.'));show()}}):'',

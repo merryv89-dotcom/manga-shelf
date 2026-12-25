@@ -35,11 +35,11 @@ main{padding-bottom:110px}
 .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
 .tools input{grid-column:1/-1}
 .cases{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 0 12px;scrollbar-width:none;outline:0}.cases::-webkit-scrollbar{display:none}
-.cases .case{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.cases .case{display:flex;flex-direction:column;flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
 .pager{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.pager button{font-size:24px;line-height:1;width:52px;padding:0}
 .case{background:linear-gradient(90deg,var(--edge),var(--back) 3%,var(--back) 97%,var(--edge));border:10px solid var(--wood);border-radius:6px;box-shadow:0 0 0 1px #0002,0 8px 0 #0002}
 .shelf{display:flex;align-items:end;gap:12px;padding:20px 12px 0;border-bottom:14px solid var(--wood);box-shadow:inset 0 14px 14px -8px var(--shade),inset 0 -3px 0 var(--shade),0 1px 0 #0002;content-visibility:auto;contain-intrinsic-size:auto 190px}
-.shelf:last-child{border-bottom-width:6px}
+.shelf:last-child{border-bottom-width:6px;flex-grow:1}
 .shelf.sp{gap:1px;padding-top:26px}
 .book{all:unset;box-sizing:border-box;cursor:pointer;position:relative;flex:none;display:block;box-shadow:3px 0 5px #0007;border-radius:2px 3px 3px 2px}
 .book:focus-visible{outline:3px solid #1463ff}

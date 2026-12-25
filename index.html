@@ -47,8 +47,10 @@ main{padding-bottom:110px}
 .plain b{position:absolute;right:10%;bottom:6%;font:400 26px "Black Han Sans",sans-serif}
 .badge{position:absolute;right:-6px;top:-8px;z-index:2;background:var(--red);color:#fff;font-weight:800;font-size:13px;padding:1px 8px;border-radius:20px;border:2px solid #fff}
 .thick{box-shadow:2px 0 #f3ead8,3px 0 #9b8d78,5px 0 #f3ead8,6px 0 #9b8d78,8px 0 6px #0008}
-.spine{overflow:hidden;color:#fff;box-shadow:inset 3px 0 3px #fff3,inset -3px 0 4px #0006}
-.spine img{position:absolute;top:0;left:0;width:100%;height:24%;object-fit:cover}
+.spine{overflow:hidden;color:#fff}
+.spine::after{content:"";position:absolute;inset:0;box-shadow:inset 2px 0 2px #fff5,inset -3px 0 4px #0007}
+.spine img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+.spine img~i{text-shadow:0 0 2px #000,0 0 3px #000,0 0 6px #000;background:linear-gradient(#0000,#0006 18%,#0006 82%,#0000)}
 .spine i{position:absolute;top:27%;bottom:17%;left:0;right:0;writing-mode:vertical-rl;display:flex;align-items:center;font-style:normal;font-weight:800;font-size:13px;line-height:1;white-space:nowrap;overflow:hidden}
 .spine b{position:absolute;bottom:5%;left:0;right:0;text-align:center;font-size:13px;line-height:1.5;background:#fff;color:#111}
 .empty{padding:44px 20px;text-align:center;color:var(--on)}
@@ -226,7 +228,7 @@ function draw(){
  for(const g of list){
   const open=()=>detail(g.key);
   if(!spine){const n=nums(g).length,b=el('button',{className:'book'+(n>1?' thick':''),onclick:open,ariaLabel:`${g.name} ${n}권`},cover(g,front(g),true));if(n>1)b.append(el('span',{className:'badge',textContent:n+'권'}));put(b,cw)}
-  else for(const n of nums(g)){const v=g.vols[n],b=el('button',{className:'book spine',onclick:open,ariaLabel:`${g.name} ${label(n)}`},v.thumb?img(v.thumb):null,el('i',{textContent:g.name}),n?el('b',{textContent:n}):null);
+  else for(const n of nums(g)){const v=g.vols[n],b=el('button',{className:'book spine',onclick:open,ariaLabel:`${g.name} ${label(n)}`},v.thumb?img(v.thumb,true):null,el('i',{textContent:g.name}),n?el('b',{textContent:n}):null);
    b.style.background=tint(g.key);const h=164+hue(g.key)%4*6;b.style.height=h+'px';b.querySelector('i').style.fontSize=Math.max(8.5,Math.min(14,h*.54/g.name.length))+'px';put(b,26)}
  }
  // 책이 적어도 책장처럼 보이게 빈 칸을 채움

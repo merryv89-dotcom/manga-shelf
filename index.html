@@ -54,7 +54,7 @@ main{padding-bottom:110px}
 .spine::after{content:"";position:absolute;inset:0;box-shadow:inset 2px 0 2px #fff5,inset -3px 0 4px #0007}
 .spine img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
 .spine img~i{text-shadow:0 0 2px #000,0 0 3px #000,0 0 6px #000;background:linear-gradient(#0000,#0006 18%,#0006 82%,#0000)}
-.spine i{position:absolute;top:27%;bottom:17%;left:0;right:0;writing-mode:vertical-rl;display:flex;align-items:center;font-style:normal;font-weight:800;font-size:13px;line-height:1;white-space:nowrap;overflow:hidden}
+.spine i{position:absolute;padding:8px 0 4px;top:23%;bottom:17%;left:0;right:0;writing-mode:vertical-rl;display:flex;align-items:center;font-style:normal;font-weight:800;font-size:13px;line-height:1;white-space:nowrap;overflow:hidden}
 .spine b{position:absolute;bottom:5%;left:0;right:0;text-align:center;font-size:13px;line-height:1.5;background:#fff;color:#111}
 .empty{padding:44px 20px;text-align:center;color:var(--on)}
 .empty p{margin:10px auto 18px;max-width:30em}
@@ -272,7 +272,7 @@ function draw(){
   const open=()=>detail(g.key);
   if(!spine){const n=nums(g).length,b=el('button',{className:'book'+(n>1?' thick':''),onclick:open,ariaLabel:`${g.name} ${n}권`},cover(g,front(g),true));if(n>1)b.append(el('span',{className:'badge',textContent:n+'권'}));put(b,cw)}
   else for(const n of nums(g)){const v=g.vols[n],b=el('button',{className:'book spine',onclick:open,ariaLabel:`${g.name} ${label(n)}`},v.thumb?img(v.thumb,true):null,el('i',{textContent:g.name}),n?el('b',{textContent:n}):null);
-   b.style.background=tint(g.key);const h=164+hue(g.key)%4*6;b.style.height=h+'px';b.querySelector('i').style.fontSize=Math.max(8.5,Math.min(14,h*.54/g.name.length))+'px';put(b,26)}
+   b.style.background=tint(g.key);const h=164+hue(g.key)%4*6;b.style.height=h+'px';b.querySelector('i').style.fontSize=Math.max(8.5,Math.min(14,(h*.6-14)/g.name.length))+'px';put(b,26)}
  }
  // 책이 적어도 책장처럼 보이게 빈 칸을 채움
  const h=spine?208:cw*1.45+34;while(box.children.length<(wrap.children.length>1?ROWS:3)){const e=el('div',{className:'shelf'});e.style.height=h+'px';box.append(e)}

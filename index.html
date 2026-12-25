@@ -12,7 +12,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:light;--wall:#ffcf33;--dot:#f2b90f;--ink:#1b1512;--paper:#fff;--red:#e8332a;--wood:#a8622f;--wood2:#7c4320;--soft:#6a5c50}
+:root{color-scheme:light;--wall:#ffcf33;--dot:#f2b90f;--ink:#1b1512;--paper:#fff;--red:#e8332a;--wood:#fff;--back:#ece9e4;--edge:#d9d4cc;--shade:#0003;--on:#1b1512;--soft:#6a5c50}
+:root[data-case=wood]{--wood:#a8622f;--back:#6d3a1c;--edge:#5b2f16;--shade:#0008;--on:#fff}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 "Gothic A1","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
@@ -33,12 +34,12 @@ header p{margin:4px 0 0;font-weight:600}
 main{padding-bottom:110px}
 .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
 .tools input{grid-column:1/-1}
-.case{background:linear-gradient(90deg,#5b2f16,#6d3a1c 3%,#6d3a1c 97%,#5b2f16);border:10px solid var(--wood);border-radius:6px;box-shadow:0 8px 0 #0002}
-.shelf{display:flex;align-items:end;gap:12px;padding:20px 12px 0;border-bottom:14px solid var(--wood);box-shadow:inset 0 14px 14px -8px #0008,inset 0 -3px 0 #0005;content-visibility:auto;contain-intrinsic-size:auto 190px}
+.case{background:linear-gradient(90deg,var(--edge),var(--back) 3%,var(--back) 97%,var(--edge));border:10px solid var(--wood);border-radius:6px;box-shadow:0 0 0 1px #0002,0 8px 0 #0002}
+.shelf{display:flex;align-items:end;gap:12px;padding:20px 12px 0;border-bottom:14px solid var(--wood);box-shadow:inset 0 14px 14px -8px var(--shade),inset 0 -3px 0 var(--shade),0 1px 0 #0002;content-visibility:auto;contain-intrinsic-size:auto 190px}
 .shelf:last-child{border-bottom-width:6px}
 .shelf.sp{gap:1px;padding-top:26px}
 .book{all:unset;box-sizing:border-box;cursor:pointer;position:relative;flex:none;display:block;box-shadow:3px 0 5px #0007;border-radius:2px 3px 3px 2px}
-.book:focus-visible{outline:3px solid #fff}
+.book:focus-visible{outline:3px solid #1463ff}
 .cover{position:relative;display:block;width:100%;aspect-ratio:120/174;overflow:hidden;border-radius:2px 3px 3px 2px;background:#ddd}
 .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0004,#fff4 3%,transparent 7%);pointer-events:none}
@@ -50,7 +51,7 @@ main{padding-bottom:110px}
 .spine img{position:absolute;top:0;left:0;width:100%;height:24%;object-fit:cover}
 .spine i{position:absolute;top:27%;bottom:17%;left:0;right:0;writing-mode:vertical-rl;display:flex;align-items:center;font-style:normal;font-weight:800;font-size:13px;line-height:1;white-space:nowrap;overflow:hidden}
 .spine b{position:absolute;bottom:5%;left:0;right:0;text-align:center;font-size:13px;line-height:1.5;background:#fff;color:#111}
-.empty{padding:44px 20px;text-align:center;color:#fff}
+.empty{padding:44px 20px;text-align:center;color:var(--on)}
 .empty p{margin:10px auto 18px;max-width:30em}
 .fab{position:fixed;z-index:5;left:50%;translate:-50% 0;bottom:max(18px,env(safe-area-inset-bottom));font-size:18px;min-height:56px;padding:0 28px;box-shadow:0 4px 0 var(--ink)}
 dialog{width:min(720px,100%);max-width:100%;height:94dvh;max-height:none;margin:auto auto 0;padding:0;border:3px solid var(--ink);border-bottom:0;border-radius:18px 18px 0 0;background:var(--paper);color:var(--ink);overflow:auto;overscroll-behavior:contain}
@@ -112,6 +113,7 @@ ol{padding-left:1.3em;margin:0}
 <dialog id="set" aria-labelledby="setT">
  <div class="top"><h2 id="setT">설정</h2><button data-close>닫기</button></div>
  <div class="in">
+  <label>책장 색깔<select id="color"><option value="white">흰색</option><option value="wood">나무색</option></select></label>
   <form id="kf" class="in" style="padding:0"><label>카카오 REST API 키<input id="key" type="password" autocomplete="off" spellcheck="false"></label><button class="main">저장하고 확인하기</button></form>
   <p class="note" id="kmsg" role="status"></p>
   <details open><summary><b>키 받는 법 (무료, 처음 한 번만)</b></summary><ol>
@@ -147,7 +149,7 @@ function parseTitle(raw){
    const cut=m[1].match(/^(.+?)[\s.,:)\]-]+(?:제\s*)?(\d{1,3})\s*권?$/);
    if(cut){t=cut[1];vol=+cut[2]}
    break}
-  if(m=t.match(/^(.+?)(?:[\s.,:-]+|(?<=[)\]]))(?:제\s*)?(\d{1,3})\s*권?\.?$/)){t=m[1];vol=+m[2]}
+  if(m=t.match(/^(.+?[)\]]|.+?(?=[\s.,:-]))[\s.,:-]*(?:제\s*)?(\d{1,3})\s*권?\.?$/)){t=m[1];vol=+m[2]}
   break}
  const open=(t.match(/\(/g)||[]).length,close=(t.match(/\)/g)||[]).length;
  if(open>close)t+=')';
@@ -224,6 +226,8 @@ function draw(){
   else for(const n of nums(g)){const v=g.vols[n],b=el('button',{className:'book spine',onclick:open,ariaLabel:`${g.name} ${label(n)}`},v.thumb?img(v.thumb):null,el('i',{textContent:g.name}),n?el('b',{textContent:n}):null);
    b.style.background=tint(g.key);const h=164+hue(g.key)%4*6;b.style.height=h+'px';b.querySelector('i').style.fontSize=Math.max(8.5,Math.min(14,h*.54/g.name.length))+'px';put(b,26)}
  }
+ // 책이 적어도 책장처럼 보이게 빈 칸을 채움
+ const h=spine?208:cw*1.45+34;while(box.children.length<3){const e=el('div',{className:'shelf'});e.style.height=h+'px';box.append(e)}
 }
 
 /* ---------- 알림 ---------- */
@@ -342,8 +346,11 @@ for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',()=>document.body.append($('toast')));
 $('q').oninput=draw;
 for(const i of['mode','sort','filter'])$(i).onchange=()=>{try{if(i!=='filter')localStorage[i]=$(i).value}catch{}draw()};
+const paint=c=>{document.documentElement.dataset.case=$('color').value=c==='wood'?'wood':'white'};
+$('color').onchange=()=>{paint($('color').value);try{localStorage.caseColor=$('color').value}catch{}};
 let lastW=0;const ro=new ResizeObserver(()=>{const w=$('case').clientWidth;if(w!==lastW){lastW=w;draw()}});
 (async()=>{
+ try{paint(localStorage.caseColor)}catch{}
  try{for(const i of['mode','sort'])if(localStorage[i])$(i).value=localStorage[i]}catch{}
  try{shelf=await idbDo('readonly',s=>s.get('shelf'))||{};apiKey=await idbDo('readonly',s=>s.get('key'))||''}catch{toast('이 브라우저에서는 저장이 안 돼. 시크릿 모드인지 확인해 줘.')}
  draw();ro.observe($('case'));navigator.storage?.persist?.();
